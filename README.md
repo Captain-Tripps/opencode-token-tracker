@@ -1,13 +1,13 @@
 # opencode-token-tracker
 
-A composer pill for the OpenCode desktop app that shows the current session's cumulative token total. Clicking the pill opens a popover with this session's input, output, and compaction count, the recent sessions (click one to open it), and the all-time token total across every session.
+A composer pill for the OpenCode desktop app that shows the current session's cumulative token total. Clicking the pill opens a popover with this session's input, output, and compaction count, the recent sessions (click one to open it), and the all-time token total across every session. Each assistant turn's footer also shows that turn's generation rate in tok/s.
 
 ## How it works
 
 Two halves, one plugin folder:
 
-- **Server half** (`src/index.ts`) registers three RPCs - `sessionTotal`, `history`, and `grandTotal`. Each one opens OpenCode's SQLite database at `~/.local/share/opencode/opencode.db` **read-only** and runs plain `SELECT`s. Live sessions come from `session_v2`; history unions in the pre-2.6 `session` table (frozen at the update) and dedupes by id, with the `session_v2` row winning. Compaction counts come from `session_message` rows with `type = 'compaction'`, so sessions from before the 2.6 update report 0 compactions.
-- **GUI half** (`gui/init.js`, Psychoscript, contract `1.21`) registers the composer pill and asks the server half for numbers over `Server.RpcAsync`. That is a POST, so `gui/plugin.toml` declares the `server-write` capability. The pill label updates live as the session grows.
+- **Server half** (`src/index.ts`) registers four RPCs - `sessionTotal`, `history`, `grandTotal`, and `turnRates`. Each one opens OpenCode's SQLite database at `~/.local/share/opencode/opencode.db` **read-only** and runs plain `SELECT`s. Live sessions come from `session_v2`; history unions in the pre-2.6 `session` table (frozen at the update) and dedupes by id, with the `session_v2` row winning. Compaction counts come from `session_message` rows with `type = 'compaction'`, so sessions from before the 2.6 update report 0 compactions.
+- **GUI half** (`gui/init.js`, Psychoscript, contract `1.21`) registers the composer pill and asks the server half for numbers over `Server.RpcAsync`. That is a POST, so `gui/plugin.toml` declares the `server-write` capability. The pill label updates live as the session grows. `turnRates` returns per-turn generation rates - (output + reasoning) tokens over the window from the turn's first token to its last streamed token - which the GUI half shows in each turn's footer.
 
 No network calls beyond the local RPC to your own OpenCode server. No writes to the database.
 

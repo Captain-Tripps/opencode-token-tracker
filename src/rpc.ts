@@ -74,6 +74,33 @@ export const TokenTracker = Rpc.define({
         additionalProperties: false,
       },
     },
+    // Per-turn generation rates for one session, newest first. Rate is
+    // (output + reasoning) tokens over the window from the turn's first
+    // token to its last streamed token.
+    turnRates: {
+      input: {
+        type: "object",
+        properties: {
+          sessionId: { type: "string" },
+        },
+        required: ["sessionId"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            messageId: { type: "string" },
+            output: { type: "number" },
+            reasoning: { type: "number" },
+            seconds: { type: "number" },
+            rate: { type: "number" },
+          },
+          required: ["messageId", "output", "reasoning", "seconds", "rate"],
+        },
+      },
+    },
   },
   // Required by the RPC schema even when no events are emitted.
   events: {},

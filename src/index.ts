@@ -159,6 +159,52 @@ export default Plugin.define({
           return { sessions: 0, input: 0, output: 0, total: 0 }
         }
       },
+
+      turnRates: async (input) => {
+        const sessionId = (input as { sessionId?: string })?.sessionId
+        if (!sessionId) return []
+
+        try {
+          const db = openDb()
+          try {
+            const rows = db.prepare(`
+              SELECT id, data FROM session_message
+              WHERE session_id = ? AND type = 'assistant'
+              ORDER BY time_created DESC LIMIT 200
+            `).all(sessionId) as any[]
+
+            const out: { messageId: string; output: number; reasoning: number; seconds: number; rate: number }[] = []
+            for (const row of rows) {
+              let data: any
+              try {
+                data = typeof row.data === "string" ? JSON.parse(row.data) : row.data
+              } catch {
+                continue
+              }
+              const output = data?.tokens?.output || 0
+              const reasoning = data?.tokens?.reasoning || 0
+              const start = data?.time?.firstToken
+              const end = data?.time?.streamed || data?.time?.completed
+              if (!output || !start || !end || end <= start) continue
+              const seconds = (end - start) / 1000
+              out.push({
+                messageId: row.id as string,
+                output,
+                reasoning,
+                seconds: Math.round(seconds * 100) / 100,
+                rate: Math.round(((output + reasoning) / seconds) * 10) / 10,
+              })
+              if (out.length >= 60) break
+            }
+            return out
+          } finally {
+            db.close()
+          }
+        } catch (err) {
+          console.error("[token-tracker] turn rates query failed:", err)
+          return []
+        }
+      },
     })
   },
 })

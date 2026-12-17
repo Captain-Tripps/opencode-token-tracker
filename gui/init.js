@@ -43,6 +43,8 @@ module.exports = plugin.defineWindow((ctx) => {
   let grand = null
   let historyPending = false
   let lastHistoryFetch = 0
+  const rates = new Map() // messageId -> tokens/sec for that turn
+  const ratesFor = new Set() // sessionIds with a rates fetch done or pending
 
   // Bumped whenever cached data changes; asking for a redraw makes the host
   // call `show`/`renderMenu` again, which read the caches above.
@@ -103,6 +105,23 @@ module.exports = plugin.defineWindow((ctx) => {
       })
   }
 
+  // Per-turn generation rates for the message footers. The poll loop
+  // deletes the session from ratesFor so new turns get picked up.
+  function loadRates(sessionId) {
+    if (!sessionId || ratesFor.has(sessionId)) return
+    ratesFor.add(sessionId)
+    rpc("turnRates", { sessionId })
+      .then((list) => {
+        if (Array.isArray(list)) {
+          for (const r of list) rates.set(r.messageId, r.rate)
+        }
+        bump()
+      })
+      .catch(() => {
+        ratesFor.delete(sessionId)
+      })
+  }
+
   // --- reactive wiring ----------------------------------------------------
   try {
     Sessions.RoutedChanged.Connect((session) => {
@@ -123,7 +142,11 @@ module.exports = plugin.defineWindow((ctx) => {
     task.delay(10, () => {
       try {
         const s = Sessions.Routed()
-        if (s) loadSession(s.id, true)
+        if (s) {
+          loadSession(s.id, true)
+          ratesFor.delete(s.id)
+          loadRates(s.id)
+        }
         poll()
       } catch (e) {
         // Window teardown: stop polling.
@@ -220,6 +243,19 @@ module.exports = plugin.defineWindow((ctx) => {
       }
 
       return ui.col(COL, { minW: 300, maxW: 420 }, children)
+    },
+  })
+
+  // --- per-turn rate in the message footer --------------------------------
+  ctx.AddSlot({
+    id: "turn-rate",
+    at: "session.message.footer",
+    render: (view, props) => {
+      if (!props.completed || !props.messageId) return null
+      loadRates(props.sessionId)
+      const rate = rates.get(props.messageId)
+      if (!rate) return null
+      return ui.text((rate < 10 ? rate.toFixed(1) : String(Math.round(rate))) + " tok/s", MUTED)
     },
   })
 })
