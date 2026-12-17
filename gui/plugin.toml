@@ -1,0 +1,8 @@
+id = "token-tracker"
+name = "Token Tracker"
+version = "1.1.0"
+contract = "1.21"
+description = "Token usage for the current session and all-time totals across sessions."
+
+# Server.RpcAsync is a POST, so the plugin needs the server-write capability.
+capabilities = ["server-write"]

@@ -1,0 +1,22 @@
+{
+  "name": "opencode-token-tracker",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tui": "./tui.tsx",
+    "./gui-experimental": "./gui/plugin.toml",
+    "./rpc": "./src/rpc.ts"
+  },
+  "dependencies": {
+    "@opencode/plugin": "^2.6.1",
+    "@opentui/core": "^0.9.13",
+    "@opentui/solid": "^0.9.13",
+    "better-sqlite3": "^13.2.0",
+    "solid-js": "^1.9.20"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1",
+    "vite-plugin-solid": "^2.11.17"
+  }
+}
